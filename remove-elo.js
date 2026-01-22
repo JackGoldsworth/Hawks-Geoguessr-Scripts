@@ -1,0 +1,45 @@
+// ==UserScript==
+// @name         Geoguessr remove ELO
+// @namespace    http://tampermonkey.net/
+// @version      0.1.0
+// @description  Removes your elo from the Geoguessr UI
+// @author       Hawk
+// @match        https://www.geoguessr.com/*
+// @icon         https://www.google.com/s2/favicons?sz=64&domain=geoguessr.com
+// @license      MIT
+// @require      https://greasyfork.org/scripts/460322-geoguessr-styles-scan/code/Geoguessr%20Styles%20Scan.js?version=1408713
+// ==/UserScript==
+
+const UNKNOWN_RATING = "Unknown Rating";
+function init() {
+    const observer = new MutationObserver(() => {
+        const ratingHeaderInDuelsMenu = document.querySelector('div[class^="division-header_rating__"]');
+        // Avoid having the observer retrigger itself.
+        if (ratingHeaderInDuelsMenu.textContent !== UNKNOWN_RATING) {
+            ratingHeaderInDuelsMenu.textContent = UNKNOWN_RATING;
+        }
+
+        const ratingInStatsMenu = document.querySelectorAll('div[class^="ranked-stats-modal_ratingItem__"]');
+        for (let i = 0; i < ratingInStatsMenu.length; i++) {
+            const rating = ratingInStatsMenu[i];
+            if (rating.textContent !== UNKNOWN_RATING) {
+                rating.textContent = UNKNOWN_RATING;
+            }
+        }
+
+        const rankedLeaderboard = document.querySelector('div[class^="ranked-leaderboard_leaderboardContainer__"]');
+        if (rankedLeaderboard.innerHTML !== "") {
+            rankedLeaderboard.innerHTML = "";
+        }
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            observer.observe(document.querySelector('#__next'), { subtree: true, childList: true });
+        });
+    } else {
+        observer.observe(document.querySelector('#__next'), { subtree: true, childList: true });
+    }
+}
+
+init();
