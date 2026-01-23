@@ -11,6 +11,8 @@
 // ==/UserScript==
 
 const UNKNOWN_RATING = "Unknown Rating";
+const UNKNOWN_RANK = "Unknown Rank";
+
 function init() {
     const observer = new MutationObserver(() => {
         const ratingHeaderInDuelsMenu = document.querySelector('div[class^="division-header_rating__"]');
@@ -19,9 +21,22 @@ function init() {
             ratingHeaderInDuelsMenu.textContent = UNKNOWN_RATING;
         }
 
+        const rankHeaderInDuelsMenu = document.querySelector('div[class^="division-header_rank__"]');
+        if (rankHeaderInDuelsMenu && rankHeaderInDuelsMenu.textContent !== UNKNOWN_RANK) {
+            rankHeaderInDuelsMenu.textContent = UNKNOWN_RANK;
+        }
+
         const ratingInStatsMenu = document.querySelectorAll('div[class^="ranked-stats-modal_ratingItem__"]');
         for (let i = 0; i < ratingInStatsMenu.length; i++) {
             const rating = ratingInStatsMenu[i];
+            if (rating.textContent !== UNKNOWN_RATING) {
+                rating.textContent = UNKNOWN_RATING;
+            }
+        }
+
+        const gameHistoryPlayerColumnRating = document.querySelectorAll('div[class^="game-history-player-column_rating__"]');
+        for (let i = 0; i < gameHistoryPlayerColumnRating.length; i++) {
+            const rating = gameHistoryPlayerColumnRating[i];
             if (rating.textContent !== UNKNOWN_RATING) {
                 rating.textContent = UNKNOWN_RATING;
             }
