@@ -15,12 +15,12 @@ function init() {
     const observer = new MutationObserver(() => {
         const playerNickNameAfterGuess = document.querySelector('div[class^="player-stats-card_actualNick__"]');
         // Avoid having the observer retrigger itself.
-        if (playerNickNameAfterGuess.textContent !== UNKNOWN_PLAYER) {
+        if (playerNickNameAfterGuess && playerNickNameAfterGuess.textContent !== UNKNOWN_PLAYER) {
             playerNickNameAfterGuess.textContent = UNKNOWN_PLAYER;
         }
 
         const avatarCameraAfterGuess = document.querySelector('div[class^="post-guess-player-spectator_avatarCam"]');
-        if (avatarCameraAfterGuess.innerHTML !== "") {
+        if (avatarCameraAfterGuess && avatarCameraAfterGuess.innerHTML !== "") {
             avatarCameraAfterGuess.innerHTML = "";
         }
     });

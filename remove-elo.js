@@ -15,7 +15,7 @@ function init() {
     const observer = new MutationObserver(() => {
         const ratingHeaderInDuelsMenu = document.querySelector('div[class^="division-header_rating__"]');
         // Avoid having the observer retrigger itself.
-        if (ratingHeaderInDuelsMenu.textContent !== UNKNOWN_RATING) {
+        if (ratingHeaderInDuelsMenu && ratingHeaderInDuelsMenu.textContent !== UNKNOWN_RATING) {
             ratingHeaderInDuelsMenu.textContent = UNKNOWN_RATING;
         }
 
@@ -28,7 +28,7 @@ function init() {
         }
 
         const rankedLeaderboard = document.querySelector('div[class^="ranked-leaderboard_leaderboardContainer__"]');
-        if (rankedLeaderboard.innerHTML !== "") {
+        if (rankedLeaderboard && rankedLeaderboard.innerHTML !== "") {
             rankedLeaderboard.innerHTML = "";
         }
     });

@@ -15,12 +15,12 @@
 
 const THE_INFINITE_PAST = new Date("2025-10-01");
 const ECMASCRIPT_MIN_TIME = new Date(-8640000000000000); // https://262.ecma-international.org/15.0/#sec-time-values-and-time-range
-const USERSCRIPT_DATA_BLOCK_CLASS = '__userscript_data_block';
-const USERSCRIPT_DATA_ELEMENT_CLASS = '__userscript_data_element';
-const USERSCRIPT_GAME_LIST_CLASS = '__userscript_game_list';
-const USERSCRIPT_GAME_LIST_CLASS_INACTIVE = '__userscript_game_list_inactive';
-const USERSCRIPT_UPDATE_NOTIFICATION_CLASS = '__userscript_update_notification';
-const USERSCRIPT_CUSTOM_SPACER_CLASS = '__userscript_custom_spacer';
+const USERSCRIPT_DATA_BLOCK_CLASS = '__userscript_h2h_unranked_data_block';
+const USERSCRIPT_DATA_ELEMENT_CLASS = '__userscript_h2h_unranked_data_element';
+const USERSCRIPT_GAME_LIST_CLASS = '__userscript_h2h_unranked_game_list';
+const USERSCRIPT_GAME_LIST_CLASS_INACTIVE = '__userscript_h2h_unranked_game_list_inactive';
+const USERSCRIPT_UPDATE_NOTIFICATION_CLASS = '__userscript_h2h_unranked_update_notification';
+const USERSCRIPT_CUSTOM_SPACER_CLASS = '__userscript_h2h_unranked_custom_spacer';
 const RENEW_TIME_SECONDS = 3600;
 const DUEL_DOWNLOAD_SPACING_SECONDS = 0.3;
 const GAME_LIST_MAX_COUNT = 20;
@@ -298,7 +298,9 @@ const updateDatabase = async (userId, force_update = false) => {
             console.log('Next routine check at', new Date(top.getTime() + 1000 * RENEW_TIME_SECONDS));
 
             const nextCheck = top.getTime() + 1000 * RENEW_TIME_SECONDS - now.getTime();
-            if (updateTimeout) clearTimeout(updateTimeout);
+            if (updateTimeout) {
+                clearTimeout(updateTimeout)
+            }
             updateTimeout = setTimeout(updateDatabase, nextCheck);
         });
     });
@@ -346,14 +348,13 @@ const fetchStats = async (userId, opponents, partner = null) => {
     return stats;
 };
 
-const fetchDuelList = async (userId, opponents, gameMode = 'overall', partner = null) => {
+const fetchDuelList = async (userId, opponentId, gameMode = 'overall', partner = null) => {
     const db = await openDB(userId);
     const tx = db.transaction(`duels_${userId}`, 'readonly');
     const duelsStore = tx.objectStore(`duels_${userId}`);
     const index = gameMode === 'overall' ? duelsStore.index('timeOpponentIndex') :
         duelsStore.index('timeGameModeOpponentIndex');
 
-    const opponentId = opponents[0];
     const constantBound = gameMode === 'overall' ? [opponentId] : [opponentId, gameMode];
     const lowerBound = constantBound.concat(ECMASCRIPT_MIN_TIME);
     const upperBound = constantBound.concat(new Date());
@@ -365,7 +366,7 @@ const fetchDuelList = async (userId, opponents, gameMode = 'overall', partner = 
         cursorRequest.onsuccess = (event) => {
             const cursor = event.target.result;
             if (games.length < GAME_LIST_MAX_COUNT && cursor) {
-                if (! partner ||
+                if (!partner ||
                     (opponents.every(opponent => cursor.value.opponents.includes(opponent)) &&
                         cursor.value.partner === partner))
                 {
@@ -380,16 +381,19 @@ const fetchDuelList = async (userId, opponents, gameMode = 'overall', partner = 
 };
 
 
-const fetchDuelsByAllModes = async (userId, opponents, partner = null) => {
+const fetchDuelsByAllModes = async (userId, opponentId, partner = null) => {
+    console.log("Grabbing games from opponent: " + opponentId);
     const [allGames, movingGames, noMoveGames, nmpzGames] = await Promise.all([
-        fetchDuelList(userId, opponents, 'overall', partner),
-        fetchDuelList(userId, opponents, 'StandardDuels', partner),
-        fetchDuelList(userId, opponents, 'NoMoveDuels', partner),
-        fetchDuelList(userId, opponents, 'NmpzDuels', partner)]);
-    return {overall: allGames,
+        fetchDuelList(userId, opponentId, 'overall', partner),
+        fetchDuelList(userId, opponentId, 'StandardDuels', partner),
+        fetchDuelList(userId, opponentId, 'NoMoveDuels', partner),
+        fetchDuelList(userId, opponentId, 'NmpzDuels', partner)]);
+    return {
+        overall: allGames,
         StandardDuels: movingGames,
         NoMoveDuels: noMoveGames,
-        NmpzDuels: nmpzGames};
+        NmpzDuels: nmpzGames
+    };
 };
 
 
@@ -511,14 +515,20 @@ let lastOpponentId = null;
 const runOnUserPage = async (forceRun = false) => {
     let opponentId = location.pathname.split('/').pop();
     const insertHookElement = document.querySelector("." + cn('friend-status_section__'));
-    if (! insertHookElement) return;
+    if (!insertHookElement) {
+        return;
+    }
 
     navigator.locks.request("userscript_unranked_duels_history", async (lock) => {
         const dataBlock = document.querySelector("." + USERSCRIPT_DATA_BLOCK_CLASS);
-        if (! forceRun && opponentId === lastOpponentId && dataBlock) return;
+        if (!forceRun && opponentId === lastOpponentId && dataBlock) {
+            return
+        }
         lastOpponentId = opponentId;
 
-        if (dataBlock) dataBlock.remove();
+        if (dataBlock) {
+            dataBlock.remove();
+        }
         [...document.querySelectorAll("." + USERSCRIPT_CUSTOM_SPACER_CLASS)].map(el => el.remove());
 
         const userId = await fetchUserId();
