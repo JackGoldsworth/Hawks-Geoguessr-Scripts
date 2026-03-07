@@ -34,6 +34,14 @@ function init() {
             }
         }
 
+        const leaderBoardRating = document.querySelectorAll('div[class^="row_points__"]');
+        for (let i = 0; i < leaderBoardRating.length; i++) {
+            const rating = leaderBoardRating[i];
+            if (rating.textContent !== UNKNOWN_RATING) {
+                rating.textContent = UNKNOWN_RATING;
+            }
+        }
+
         const gameHistoryPlayerColumnRating = document.querySelectorAll('div[class^="game-history-player-column_rating__"]');
         for (let i = 0; i < gameHistoryPlayerColumnRating.length; i++) {
             const rating = gameHistoryPlayerColumnRating[i];
