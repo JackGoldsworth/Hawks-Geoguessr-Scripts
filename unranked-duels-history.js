@@ -31,7 +31,6 @@ const GAME_MODES = ['StandardDuels', 'NoMoveDuels', 'NmpzDuels'];
 /** Returns a promise that resolves after `ms` milliseconds. Used to throttle API calls. */
 const delay = async (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-
 /**
  * Fetches a URL with credentials and returns the parsed JSON response.
  * Automatically retries after `retryDelay` ms if the server responds with a
@@ -110,7 +109,6 @@ const extractDuelData = (duel, userId) => {
     return { opponent: opponent.playerId, winner: winner.playerId };
 };
 
-
 /**
  * Fetches a duel by ID and combines the result with metadata from the feed payload.
  * Attaches gameId, timestamp, and game mode to the extracted duel data.
@@ -131,7 +129,6 @@ const processDuel = async (payload, time, userId) => {
     return duelData;
 };
 
-
 /**
  * Downloads and stores a single duel if it hasn't already been saved to IndexedDB.
  * Skips duels that aren't of type 'Duels' (e.g. battle royale modes).
@@ -149,7 +146,6 @@ const downloadDuel = async (duels, payload, time, userId, db) => {
         await delay(1000 * DUEL_DOWNLOAD_SPACING_SECONDS - (Date.now() - startTime));
     }
 };
-
 
 const EXCLUDED_GAME_MODES = new Set(['BattleRoyaleDistance', 'BattleRoyaleCountries', 'TeamDuels']);
 
@@ -191,11 +187,6 @@ const processFeed = async (feed, userId, db) => {
     return { duels, toDate };
 };
 
-
-// ---------------------------------------------------------------------------
-// IndexedDB helpers
-// ---------------------------------------------------------------------------
-
 /**
  * Opens (and if necessary creates) the IndexedDB database for this userscript.
  * On first run, creates two object stores per user:
@@ -226,22 +217,15 @@ const openDB = async (userId) => {
     });
 };
 
-
 /** Wraps an IndexedDB request in a promise, resolving with the result or rejecting on error. */
 const fetchResult = (request) => new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
     request.onerror = (event) => reject(event);
 });
 
-
 /** Returns true if the given IndexedDB store or index contains at least one record matching `key`. */
 const hasKey = async (storeOrIndex, key) =>
     (await fetchResult(storeOrIndex.count(key))) > 0;
-
-
-// ---------------------------------------------------------------------------
-// Database fetch / gap management
-// ---------------------------------------------------------------------------
 
 /**
  * Paginates through the user's activity feed from `fromDate` backward in time,
@@ -269,7 +253,6 @@ const fetchDuels = async (userId, fromDate, toDate) => {
         if (currentFromDate === THE_INFINITE_PAST || (toDate && currentFromDate <= toDate)) break;
     }
 };
-
 
 /**
  * Scans the stored download intervals in reverse chronological order and identifies
@@ -323,7 +306,6 @@ const countDuels = async (userId) => {
     const tx = db.transaction([`duels_${userId}`], 'readonly');
     return { duels: await fetchResult(tx.objectStore(`duels_${userId}`).count()) };
 };
-
 
 /** Returns true if a database download is currently running (i.e. the download lock is held). */
 const updateInProgress = async () => {
@@ -486,60 +468,6 @@ const fetchDuelsByAllModes = async (userId, opponentId) => {
     };
 };
 
-/**
- * Exports all stored duel records to a JSON file and triggers a browser download.
- * The exported file can be re-imported via `importDuels` to restore the database
- * (e.g. after reinstalling the userscript or switching browsers).
- */
-const createDownload = async (userId) => {
-    const db = await openDB(userId);
-    const tx = db.transaction([`duels_${userId}`]);
-    const data = {
-        version: DATABASE_VERSION,
-        stores: { duels: await fetchResult(tx.objectStore(`duels_${userId}`).getAll()) },
-    };
-    const blob = new Blob([JSON.stringify(data)], { type: 'application/octet-stream' });
-    const anchor = document.createElement('a');
-    anchor.href = URL.createObjectURL(blob);
-    anchor.download = `geoguessr_duels_history_${Date.now()}.json`;
-    anchor.click();
-};
-
-
-/**
- * Opens a file picker prompting the user to select a previously exported duels JSON file.
- * Parses each duel entry, converts its timestamp back to a Date object, and upserts it
- * into the local IndexedDB store. Updates the status div with success/failure feedback
- * and the current duel count once the import completes.
- */
-const importDuels = async (userId, databaseStatus) => {
-    const filePicker = document.createElement('input');
-    filePicker.type = 'file';
-    filePicker.addEventListener('change', (event) => {
-        const reader = new FileReader();
-        reader.addEventListener('load', async () => {
-            try {
-                const json = JSON.parse(reader.result);
-                const db = await openDB(userId);
-                const tx = db.transaction([`duels_${userId}`], 'readwrite');
-                const store = tx.objectStore(`duels_${userId}`);
-                for (const entry of json.stores.duels) {
-                    entry.time = new Date(entry.time);
-                    store.put(entry);
-                }
-                databaseStatus.innerHTML = '<b>Import complete.</b><br>';
-            } catch (err) {
-                databaseStatus.innerHTML = '<b>Import failed. Is this a valid duels history export file?</b><br>';
-                console.error('Duels history import error:', err);
-            }
-            const counts = await countDuels(userId);
-            databaseStatus.innerHTML += `Solo duels: ${counts.duels}`;
-        });
-        reader.readAsText(event.target.files[0]);
-    });
-    filePicker.click();
-};
-
 /** Converts an internal game mode key into a human-readable display label. */
 const formatGameMode = (gameMode) => {
     switch (gameMode) {
@@ -558,32 +486,6 @@ const makeSpacer = (height) => {
     spacer.style.cssText = `--height: ${height}`;
     return spacer;
 };
-
-
-/** Creates a styled section header element using Geoguessr's native header CSS classes. */
-const makeSectionHeader = (title) => {
-    const wrapper = document.createElement('div');
-    wrapper.innerHTML =
-        `<div class="${cn('section_sectionHeader___')} ${cn('section_sizeSmall__')} ${cn('section_variantLight__')}">
-           <div class="${cn('bars_root__')} ${cn('bars_variantLight__')}">
-             <span class="${cn('bars_content__')}"><h4>${title}</h4></span>
-             <div class="${cn('bars_after__')}"></div>
-           </div>
-         </div>`;
-    return wrapper;
-};
-
-
-/** Creates a styled button element using Geoguessr's native secondary button CSS classes. */
-const makeButton = (label) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.innerHTML = label;
-    button.className = `${cn('button_button__')} ${cn('button_variantSecondary__')}`;
-    button.style.margin = '1rem';
-    return button;
-};
-
 
 /**
  * Creates a single stat column containing a label and two value elements (primary and secondary).
@@ -619,7 +521,6 @@ const makeDataDiv = (label, greyLabel = true) => {
     return [div, primaryVal, secondaryVal];
 };
 
-
 /**
  * Creates the floating popup container that displays the recent games list on hover.
  * Uses `position: fixed` and the maximum possible z-index so it always renders above
@@ -647,7 +548,6 @@ const makeGamesDiv = () => {
 
     return div;
 };
-
 
 /**
  * Builds the full stats data block inserted into the opponent's profile page.
@@ -680,7 +580,6 @@ const makeDataBlockDiv = () => {
     return [dataBlockDiv, valueDivs, gamesDivs];
 };
 
-
 /**
  * Populates the win–loss score labels in the data block with live stats data.
  * Iterates over all game modes (including overall) and sets each label's text
@@ -692,7 +591,6 @@ const fillDataBlock = (valueDivs, stats) => {
         valueDivs.score[gameMode].innerHTML = `${wins}&ndash;${count - wins}`;
     }
 };
-
 
 /**
  * Renders the list of recent games into a popup div.
@@ -760,7 +658,6 @@ const fillGames = (div, gameMode, games, opponentId) => {
     }
 };
 
-
 /**
  * Activates or deactivates each game mode's popup div based on whether any games exist
  * for that mode. Active divs are populated with game rows via `fillGames`; inactive
@@ -778,24 +675,6 @@ const fillGamesDivs = (gamesDivs, games, opponentId) => {
             div.classList.add(USERSCRIPT_GAME_LIST_CLASS_INACTIVE);
         }
     }
-};
-
-
-/**
- * Creates a small inline status div showing the current number of duels stored in
- * IndexedDB. Displayed on the user's own profile page alongside the import/export buttons.
- */
-const makeDatabaseStatus = async (userId) => {
-    const div = document.createElement('div');
-    Object.assign(div.style, {
-        display: 'inline-block',
-        margin: '1rem',
-        textAlign: 'left',
-        verticalAlign: 'middle',
-    });
-    const { duels } = await countDuels(userId);
-    div.innerHTML = `<b>Duels in database</b><br>Solo duels: ${duels}`;
-    return div;
 };
 
 let lastOpponentId = null;
