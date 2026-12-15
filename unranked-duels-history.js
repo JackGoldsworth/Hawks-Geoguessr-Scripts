@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Geoguessr head-to-head unranked duel statistics
 // @namespace    http://tampermonkey.net/
-// @version      0.2.0
+// @version      0.2.1
 // @description  Index unranked duels and display head-to-head statistics on user pages
 // @author       Hawk
 // @downloadURL  https://raw.githubusercontent.com/JackGoldsworth/Hawks-Geoguessr-Scripts/refs/heads/main/unranked-duels-history.js
@@ -9,7 +9,7 @@
 // @match        https://www.geoguessr.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=geoguessr.com
 // @license      MIT
-// @require      https://greasyfork.org/scripts/460322-geoguessr-styles-scan/code/Geoguessr%20Styles%20Scan.js?version=1408713
+// @require      https://update.greasyfork.org/scripts/607356/2010847/New%20Geoguessr%20Styles%20Scan.js
 // @grant        GM_registerMenuCommand
 // ==/UserScript==
 
@@ -479,43 +479,38 @@ const formatGameMode = (gameMode) => {
 };
 
 
-/** Creates a blank vertical spacer element using Geoguessr's native spacer CSS classes. */
+/** Creates a blank vertical spacer element. */
 const makeSpacer = (height) => {
     const spacer = document.createElement('div');
-    spacer.className = `${cn('spacer_space__')} ${cn('spacer_height__')} ${USERSCRIPT_CUSTOM_SPACER_CLASS}`;
-    spacer.style.cssText = `--height: ${height}`;
+    spacer.className = USERSCRIPT_CUSTOM_SPACER_CLASS;
+    spacer.style.height = `${height}px`;
     return spacer;
 };
 
 /**
  * Creates a single stat column containing a label and two value elements (primary and secondary).
- * Uses Geoguessr's native flex and label CSS classes so it blends with the existing UI.
  * `greyLabel` controls whether the label uses a muted white or an orange accent colour.
  * Returns [containerDiv, primaryValueLabel, secondaryValueLabel] for later content injection.
  */
 const makeDataDiv = (label, greyLabel = true) => {
     const div = document.createElement('div');
-    div.style.cssText = '--direction: column; --gap: 4; --justify: center; --align: flex-start';
-    div.className = [
-        cn('flex_flex__'), cn('flex_direction__'), cn('flex_gap__'),
-        cn('flex_justify__'), cn('flex_align__'), USERSCRIPT_DATA_ELEMENT_CLASS,
-    ].join(' ');
+    div.style.cssText = 'display: flex; flex-direction: column; gap: 4px; justify-content: center; align-items: flex-start';
+    div.className = USERSCRIPT_DATA_ELEMENT_CLASS;
 
     const labelEl = document.createElement('label');
     labelEl.className = [
-        cn('label_label__'),
-        greyLabel ? cn('shared_white60Variant__') : cn('shared_orange50Variant__'),
-        cn('shared_boldWeight__'), cn('label_italic__'), cn('label_uppercase__'),
+        greyLabel ? cn('index', '_white60Variant') : cn('index', '_orange50Variant'),
+        cn('index', '_boldWeight'), cn('index', '_italic'), cn('index', '_uppercase'),
     ].join(' ');
-    labelEl.style.cssText = '--fs: var(--font-size-9); --lh: var(--line-height-9)';
+    labelEl.style.cssText = 'font-size: 9px; line-height: 13px';
     labelEl.innerHTML = label;
 
     const [primaryVal, secondaryVal] = [document.createElement('label'), document.createElement('label')];
     for (const el of [primaryVal, secondaryVal]) {
-        el.classList.add(cn('label_label__'), cn('shared_boldWeight__'), cn('label_italic__'), cn('label_uppercase__'));
+        el.classList.add(cn('index', '_boldWeight'), cn('index', '_italic'), cn('index', '_uppercase'));
     }
-    primaryVal.style.cssText   = '--fs: var(--font-size-16); --lh: var(--line-height-16)';
-    secondaryVal.style.cssText = '--fs: var(--font-size-12); --lh: var(--line-height-12)';
+    primaryVal.style.cssText   = 'font-size: 16px; line-height: 24px';
+    secondaryVal.style.cssText = 'font-size: 12px; line-height: 16px';
 
     div.append(labelEl, primaryVal, secondaryVal);
     return [div, primaryVal, secondaryVal];
@@ -529,7 +524,7 @@ const makeDataDiv = (label, greyLabel = true) => {
  */
 const makeGamesDiv = () => {
     const div = document.createElement('div');
-    div.className = `${cn('multiplayer_ratingBox__')} ${USERSCRIPT_GAME_LIST_CLASS_INACTIVE}`;
+    div.className = USERSCRIPT_GAME_LIST_CLASS_INACTIVE;
 
     // Modern card-style popup
     Object.assign(div.style, {
@@ -557,9 +552,9 @@ const makeGamesDiv = () => {
  */
 const makeDataBlockDiv = () => {
     const dataBlockDiv = document.createElement('div');
-    dataBlockDiv.className = `${cn('daily-challenge-streak_root__')} ${USERSCRIPT_DATA_BLOCK_CLASS}`;
-    dataBlockDiv.style.transform = 'none'; // disable the inherited zoom animation on hover
-    dataBlockDiv.style.isolation = 'isolate'; // create a new stacking context so children can escape it via fixed positioning
+    dataBlockDiv.className = USERSCRIPT_DATA_BLOCK_CLASS;
+    dataBlockDiv.style.display = 'flex';
+    dataBlockDiv.style.gap = '1rem';
 
     const valueDivs = { score: {}, balance: {} };
     const gamesDivs = {};
@@ -682,13 +677,13 @@ let lastOpponentId = null;
 /**
  * Runs when visiting another user's profile page. Extracts the opponent's user ID from
  * the URL, fetches head-to-head stats and recent games from IndexedDB, then injects the
- * stats data block into the page above the friend status section.
+ * stats data block into the page above the mutual friends section.
  * Skips re-rendering if the same opponent is already displayed, unless `forceRun` is true.
  * Uses a Web Lock to prevent concurrent renders from racing if the MutationObserver fires rapidly.
  */
 const runOnUserPage = async (forceRun = false) => {
     const opponentId = location.pathname.split('/').pop();
-    const insertHookElement = document.querySelector('.' + cn('friend-status_section__'));
+    const insertHookElement = document.querySelector('.' + cn('index', '_mutualFriends'));
     if (!insertHookElement) return;
 
     navigator.locks.request('userscript_unranked_duels_history', async () => {
@@ -730,7 +725,7 @@ let lastHeaderHook = null;
  * Uses a Web Lock to avoid duplicate insertions if the function is called concurrently.
  */
 const handleUpdateNotification = async () => {
-    const headerSection = document.querySelector('.' + cn('header-desktop_desktopSectionRight__'));
+    const headerSection = document.querySelector('.' + cn('header-desktop', '_desktopSectionRight'));
     if (!headerSection) return;
 
     const updating = await updateInProgress();
